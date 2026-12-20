@@ -8,8 +8,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { GEO } from './geo.js?v=2612201311';
-import { BOM, lineTotal } from './bom.js?v=2612201311';
+import { GEO } from './geo.js?v=2612201325';
+import { BOM, lineTotal } from './bom.js?v=2612201325';
 
 const $ = (s) => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,7 +114,7 @@ function add(id, mesh) {
 // ---------------------------------------------------------------- materials
 const M = {
   case: std(0x1b1b1d, { roughness: 0.78 }), // filament #161616 from your 3MF
-  pcb: std(0x0f4a2a, { roughness: 0.45 }), // cost-down: green, cheapest
+  pcb: std(0x0d0e10, { roughness: 0.45 }),
   edge: std(0x2a2a22, { roughness: 0.8 }),
   ic: std(0x16171a, { roughness: 0.4 }),
   shield: std(0xc9ccd2, { metalness: 0.9, roughness: 0.3 }),
@@ -197,7 +197,7 @@ part('pcb', 0);
 }
 const ZT = 0.75; // PCB top
 
-// LEDs (41 x XL-1615RGBC-WS2812B colour pixels) at the exact pad centres; light cells above them
+// LEDs (42 x XL-1615RGBC-WS2812B (was TX1812IXU-F01)) at the exact pad centres; light cells above them
 const ledEmit = Array.from({ length: 5 }, () => Array(10).fill(null));
 const glow = Array.from({ length: 5 }, () => Array(10).fill(null));
 part('leds', 10);
@@ -236,7 +236,7 @@ add('chg', at(box(2.9, 1.6, 1.1, M.ic), ...P('U66').slice(0, 2), ZT + 0.55)).rot
 part('ldo', 10);
 add('ldo', at(box(2.9, 1.6, 1.1, M.ic), ...P('U8').slice(0, 2), ZT + 0.55));
 part('fet', 10);
-['U5', 'U6'].forEach((r) => add('fet', at(box(2.9, 1.3, 1.0, M.ic), ...P(r).slice(0, 2), ZT + 0.5)));
+['U5', 'U6', 'U65'].forEach((r) => add('fet', at(box(2.9, 1.3, 1.0, M.ic), ...P(r).slice(0, 2), ZT + 0.5)));
 part('usb', 10);
 {
   const [x, y] = P('U2'); // mid-mount: sits in the board edge, half below
@@ -265,7 +265,6 @@ Object.values(smd).forEach((s) => {
   if (r === 'C3' || r === 'C4') mesh = box(3.2, 1.6, 1.4, M.capBig);
   else if (r === 'D1') mesh = box(2.7, 1.6, 1.1, M.ic);
   else if (r === 'U4') mesh = box(1.6, 0.8, 0.6, std(0xff3b30, { emissive: 0x400000 }));
-  else if (r === 'U65') return; // cost-down: 2 power switches instead of 3
   else if (r === 'H5') {
     const g = new THREE.Group();
     g.add(at(box(2.5, 12.7, 2.5, std(0x111111)), 0, 0, 1.25 + ZT));
@@ -298,12 +297,19 @@ part('gps', -14);
   add('gps', at(box(10.1, 9.7, 1.6, M.shield), x0 + 7.2, y0 + 2.2, -1.15));
 }
 
-// battery: cost-down 300 mAh LiPo in the back pocket (size guessed, 2.1 mm like the old pouch)
+// battery 213455 in the back pocket
 part('bat', -22);
-add('bat', at(box(36, 32, 2.1, M.pouch), 0, 4, -2.6));
-add('bat', at(box(6, 4, 1.2, std(0x1a1a1a)), 15, -12.5, -2.0));
+add('bat', at(box(55, 34, 2.1, M.pouch), 0, 4, -2.6));
+add('bat', at(box(6, 4, 1.2, std(0x1a1a1a)), 24, -12.5, -2.0));
 
-// cost-down: snap-fit case, no screws
+// screws at the 4 bosses (front + back share the same xy)
+part('screws', -52);
+[[-29, 29], [29, 29], [-36, -22], [36, -22]].forEach(([x, y]) => {
+  const h = add('screws', at(new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 1.2, 20), M.metal), x, y, -4.85));
+  h.rotation.x = Math.PI / 2;
+  const s = add('screws', at(new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 7, 12), M.metal), x, y, -0.95));
+  s.rotation.x = Math.PI / 2;
+});
 
 // caps: your PowerButton + CalibrateButton meshes, and a matching slot cap
 part('caps', 26);
