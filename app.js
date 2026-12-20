@@ -237,12 +237,15 @@ function onWifi(name) {
   $('#ph-off').hidden = !!name;
   phFrame.hidden = !name;
   if (name) { tick(); loadPage('/'); openSheet('wifisheet', true); }
+  else { lastPage = ''; $('#wifisheet').classList.remove('on'); }  // Wi-Fi went off: back to the compass
   hint();
 }
 async function loadPage(path, args) {
   const r = await dev.request(path, args);
   if (!r) return;
   lastPage = r.body;
+  // a place was saved: step the phone aside so the compass's confirm flash is visible (Wi-Fi chip brings it back)
+  if (r.body.includes("class='m ok'")) setTimeout(() => $('#wifisheet').classList.remove('on'), 350);
   const d = phFrame.contentDocument;
   d.open(); d.write(r.body); d.close();
   // the page is plain HTML with a form: send its submit to the compass like a phone browser would
@@ -340,7 +343,7 @@ function viewPose(v) {
   const d = fitD;
   if (v === 'hold') return [[0, d * 0.985, d * 0.17], [0, 0, 0]];
   if (v === 'free') return [[d * 0.42, d * 0.72, d * 0.62], [0, 0, 0]];
-  if (v === 'open') return [[d * 0.75, d * 0.55, d * 0.95], [0, 6, 0]];
+  if (v === 'open') return [[d * 0.55, d * 0.42, d * 0.7], [0, 2, 0]];
   return [[d * 0.2, d * 0.9, d * 0.5], [0, 0, 0]];
 }
 function setView(v, instant = false) {
