@@ -12,11 +12,14 @@ export function createDevice(Firmware, opts = {}) {
     gpsPowered: true,
     leds: new Uint8Array(42 * 3), brightness: 48,
     batteryMv: 3950,                   // what the battery-sense divider sees
+    wifi: null,                        // network name while the compass's Wi-Fi is on
+    onWifi: opts.onWifi || (() => {}), onPage: opts.onPage || (() => {}),
     onLeds: opts.onLeds || (() => {}), onState: opts.onState || (() => {}),
     nvs: store,
   };
   const SW = [3, 7, 8, 10]; // slot switch contacts; position p joins contact p and p+1
   let modes = {}, outs = {};
+  let httpQ = [], httpCur = null;
   let uart = [], lastNmea = -1e9, mod = null, tapReads = 3, tapSeen = false;
   dev.tap = () => { tapSeen = true; tapReads = 0; }; // press that may have ended before the firmware looked
 
@@ -67,6 +70,10 @@ export function createDevice(Firmware, opts = {}) {
         if (p === 2 && v === 0) { dev.leds.fill(0); dev.onLeds(dev.leds); }
       },
       vbat: () => dev.batteryMv,
+      wifi: (on, name) => { if (!alive()) return; dev.wifi = on ? name : null; if (!on) httpQ = []; dev.onWifi(dev.wifi); },
+      httpNext: () => { httpCur = httpQ.shift() || null; return httpCur ? httpCur.path : null; },
+      httpArg: (k) => (httpCur && k in httpCur.args ? String(httpCur.args[k]) : null),
+      httpSend: (code, type, body) => { if (httpCur) { const r = httpCur; httpCur = null; r.resolve({ code, type, body }); } },
       uartAvail: () => { pumpGps(); return uart.length ? 1 : 0; },
       uartRead: () => (uart.length ? uart.shift() : -1),
       heading: () => dev.heading,
@@ -83,7 +90,7 @@ export function createDevice(Firmware, opts = {}) {
     dev.gen++;
     dev.on = on;
     dev.asleep = false;
-    uart = []; modes = {}; outs = {};
+    uart = []; modes = {}; outs = {}; httpQ = []; if (dev.wifi) { dev.wifi = null; dev.onWifi(null); }
     if (!on) { dev.leds.fill(0); dev.onLeds(dev.leds); dev.onState(); return; }
     dev.bootAt = clock.now() - 300; // the ESP32 takes ~0.3 s to boot
     lastNmea = -1e9;
@@ -91,6 +98,8 @@ export function createDevice(Firmware, opts = {}) {
     mod = await Firmware({ hal: makeHal(dev.gen), print: () => {}, printErr: () => {} });
     dev.onState();
   };
+  // the simulated phone asks the compass's web server for a page
+  dev.request = (path, args = {}) => new Promise((resolve) => { if (!dev.wifi) return resolve(null); httpQ.push({ path, args, resolve }); });
   // read the three places exactly as the firmware stored them in "flash"
   dev.places = () => [0, 1, 2].map((i) => ({ used: !!store.get('slots', 'u' + i), lat: store.get('slots', 'a' + i) ?? 0, lon: store.get('slots', 'o' + i) ?? 0 }));
   return dev;

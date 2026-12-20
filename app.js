@@ -4,7 +4,6 @@
 // and touch controls to its pins, and draws its 42 LEDs on the 3D model.
 import Firmware from './firmware.mjs';
 import { createDevice, memStore } from './device.js';
-import { parsePlace, writePlace, isKaaba, KAABA } from './setup.js';
 import {
   THREE, scene, camera, controls, renderer, composer, bloom, parts, pickables, ledEmit, glow, frontMesh,
   pwrCap, calCap, slotCap, slotLever, SLOT_Y, SLOT_STEP, BOM, reduced,
@@ -12,6 +11,7 @@ import {
 
 const $ = (s) => document.querySelector(s);
 const COLORS = ['#ff3b2b', '#3a78ff', '#2fe066'];
+const KAABA = { lat: 21.422487, lon: 39.826206 };
 const LED_MAP = [[-1, -1, 8, 9, 18, 19, 28, 29, 37, 38], [-1, 1, 7, 10, 17, 20, 27, 30, 36, 39], [0, 2, 6, 11, 16, 21, 26, 31, 35, 40], [-1, 3, 5, 12, 15, 22, 25, 32, 34, 41], [-1, -1, 4, 13, 14, 23, 24, 33, -1, -1]];
 const rad = (d) => (d * Math.PI) / 180;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
@@ -36,13 +36,11 @@ function move(p, brg, m) {
 const fmt = (d) => (d < 1000 ? `${Math.floor(d)} m` : d < 100000 ? `${(d / 1000).toFixed(1)} km` : `${Math.floor(d / 1000)} km`);
 
 // ------------------------------------------------------------ the device
-const dev = createDevice(Firmware, { store: memStore('mc3.nvs'), onState: () => renderPlaces() });
+const dev = createDevice(Firmware, { store: memStore('mc3.nvs'), onState: () => renderPlaces(), onWifi: (n) => onWifi(n) });
 
 // ------------------------------------------------------------ sensors
-// Inside a Claude link the page runs in a frame that refuses location and motion: start on fake sensors there.
-const framed = (() => { try { return window.top !== window; } catch { return true; } })();
 const sens = {
-  gpsMode: framed ? 'fake' : load('mc3.gpsMode', 'real'), hdgMode: framed ? 'fake' : load('mc3.hdgMode', 'real'), sig: load('mc3.sig', 'good'),
+  gpsMode: load('mc3.gpsMode', 'real'), hdgMode: load('mc3.hdgMode', 'real'), sig: load('mc3.sig', 'good'),
   real: null, realAt: 0, gpsErr: '', realHdg: null, realHdgAt: 0,
   fake: load('mc3.fakePos', { lat: 51.50073, lon: -0.12463 }), fakeHdg: 0,
 };
@@ -188,6 +186,7 @@ function hint() {
   if (!dev.on) h = 'Switch <b>Power</b> on';
   else if (dev.asleep) h = 'Battery empty: it switched itself off. Charge, then switch Power off and on';
   else if (dev.button) h = 'Keep holding to save…';
+  else if (dev.wifi) h = 'Compass Wi-Fi is on. Add a place on the <b>phone</b>. Tap SAVE once to finish';
   else if (!p.used) h = `Place ${dev.slot + 1} is empty. <b>Hold SAVE 3 s</b> to save here`;
   else h = '<b>Tap</b> distance · <b>Hold 3 s</b> replace · <b>Places</b> for more';
   hintEl.innerHTML = h;
@@ -227,47 +226,46 @@ $('#jump').addEventListener('click', () => walk(1000));
   dial.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') sens.fakeHdg = (sens.fakeHdg + 350) % 360; if (e.key === 'ArrowRight') sens.fakeHdg = (sens.fakeHdg + 10) % 360; });
 }
 
+// ------------------------------------------------------------ Wi-Fi setup: a simulated phone joined to the compass
+const phFrame = $('#ph-frame');
+let lastPage = '';
+function onWifi(name) {
+  $('#wifi-btn').hidden = !name;
+  $('#ph-net').textContent = name ? 'Wi-Fi: ' + name : 'Wi-Fi off';
+  $('#ph-off').hidden = !!name;
+  phFrame.hidden = !name;
+  if (name) { tick(); loadPage('/'); openSheet('wifisheet', true); }
+  hint();
+}
+async function loadPage(path, args) {
+  const r = await dev.request(path, args);
+  if (!r) return;
+  lastPage = r.body;
+  const d = phFrame.contentDocument;
+  d.open(); d.write(r.body); d.close();
+  // the page is plain HTML with a form: send its submit to the compass like a phone browser would
+  d.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = e.target, a = {};
+    new FormData(f).forEach((v, k) => (a[k] = v));
+    loadPage(new URL(f.getAttribute('action') || '/', 'http://192.168.4.1').pathname, a);
+  });
+}
+$('#wifi-btn').addEventListener('click', () => { if (dev.wifi && !lastPage) loadPage('/'); openSheet('wifisheet'); });
+document.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => {
+  const ta = phFrame.contentDocument?.querySelector('textarea');
+  if (ta) { ta.value = b.dataset.ex; ta.focus(); }
+}));
+
 // ------------------------------------------------------------ sheets
-function openSheet(id) {
-  document.querySelectorAll('.sheet').forEach((s) => s.classList.toggle('on', s.id === id && !s.classList.contains('on')));
+function openSheet(id, keep = false) {
+  document.querySelectorAll('.sheet').forEach((s) => s.classList.toggle('on', s.id === id && (keep || !s.classList.contains('on'))));
   renderPlaces();
 }
 $('#places-btn').addEventListener('click', () => openSheet('places'));
 $('#gps-chip').addEventListener('click', () => openSheet('sensors'));
 $('#hdg-chip').addEventListener('click', () => openSheet('sensors'));
 document.querySelectorAll('.sheet .x').forEach((b) => b.addEventListener('click', () => b.parentElement.classList.remove('on')));
-// ------------------------------------------------------------ Wi-Fi setup page (paste a Maps link, or Qibla)
-const wIn = $('#w-in'), wOut = $('#w-out'), wSave = $('#w-save');
-let wSlot = 0, wPlace = null;
-function wCheck() {
-  const r = wIn.value.trim() ? parsePlace(wIn.value) : null;
-  wPlace = r && !r.error ? r : null;
-  wOut.className = r ? (r.error ? 'err' : 'ok') : '';
-  wOut.textContent = !r ? '' : r.error || `${isKaaba(r) ? 'Kaaba, Makkah' : 'Found'}: ${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}`;
-  wSave.disabled = !wPlace;
-  document.querySelectorAll('#w-slot button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.i === wSlot));
-}
-$('#setup-btn').addEventListener('click', () => { wSlot = dev.slot; wCheck(); openSheet('setup'); });
-wIn.addEventListener('input', wCheck);
-document.querySelectorAll('#w-slot button').forEach((b) => b.addEventListener('click', () => { wSlot = +b.dataset.i; wCheck(); }));
-$('#w-qibla').addEventListener('click', () => { wIn.value = `${KAABA.lat}, ${KAABA.lon}`; wCheck(); });
-$('#w-here').addEventListener('click', () => {
-  const g = here();
-  if (!g) { wOut.className = 'err'; wOut.textContent = 'No location yet.'; return; }
-  wIn.value = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`; wCheck();
-});
-wSave.addEventListener('click', async () => {
-  if (!wPlace) return;
-  const used = dev.places()[wSlot].used;
-  tick();
-  wSave.disabled = true;
-  await writePlace(dev, wSlot, wPlace);
-  setSlot(wSlot, false);
-  wOut.className = 'ok';
-  wOut.textContent = `Saved to place ${wSlot + 1}${used ? ' (replaced)' : ''}. The compass restarted and now points there.`;
-  renderPlaces();
-});
-
 let wipeArmed = 0;
 $('#wipe').addEventListener('click', async (e) => {
   const b = e.currentTarget;
@@ -298,7 +296,6 @@ function renderPlaces() {
     d.className = 'd';
     if (p.used) {
       t.textContent = `Place ${i + 1}`;
-      if (isKaaba(p)) { const q = document.createElement('span'); q.className = 'q'; q.textContent = 'Qibla'; t.append(q); }
       s.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
       if (me) { const m = dist(me, p); d.textContent = m < 15 ? 'Here' : fmt(m); }
       else d.textContent = '—';
@@ -386,6 +383,11 @@ function drawRing() {
     g.fillStyle = col; g.fillText(t, Math.sin(rad(a)) * 200, -Math.cos(rad(a)) * 200);
   });
   const me = here();
+  if (me && dist(me, KAABA) > 50) {  // test aid: true direction of the Kaaba, to check Qibla mode
+    const b = rad(bearing(me, KAABA));
+    g.save(); g.translate(Math.sin(b) * 238, -Math.cos(b) * 238); g.rotate(b);
+    g.fillStyle = '#ffb000'; g.fillRect(-8, -8, 16, 16); g.restore();
+  }
   if (me) dev.places().forEach((p, i) => {
     if (!p.used || dist(me, p) < 15) return;
     const b = rad(bearing(me, p));
@@ -490,7 +492,9 @@ new ResizeObserver(() => fit()).observe($('#deck'));
 // ------------------------------------------------------------ frame loop
 const ease = (t) => 1 - (1 - t) ** 3;
 let last = performance.now();
+let paused = false; // tests only: stop drawing so a software-rendered browser keeps up
 function frame(now) {
+  if (paused) { requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const k = reduced ? 1 : 1 - Math.exp(-dt * 7);
@@ -534,4 +538,4 @@ go.addEventListener('click', async () => {
   setTimeout(syncSim, 2500); // no compass events by then = this phone/browser has no compass: show the dial
 });
 setInterval(syncSim, 3000);
-window.__t = { dev, sens, setView, setSlot, pressSave, setPower };
+window.__t = { dev, sens, setView, setSlot, pressSave, setPower, pause: (v) => (paused = v) };

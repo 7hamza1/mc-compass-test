@@ -4,11 +4,15 @@
 #include <Preferences.h>
 #include <Wire.h>
 #include <esp_sleep.h>
+#include <WiFi.h>
+#include <WebServer.h>
 #include <emscripten.h>
 
 HardwareSerial Serial1;
 TwoWire Wire;
 CFastLED FastLED;
+WiFiClass WiFi;
+EspClass ESP;
 
 EM_JS(double, js_now, (), { return Module.hal.now(); });
 EM_ASYNC_JS(void, js_sleep, (int ms), { await Module.hal.sleep(ms); });
@@ -23,6 +27,10 @@ EM_JS(void, js_leds, (const uint8_t *p, int n, int br), { Module.hal.leds(HEAPU8
 EM_JS(double, js_nvs_get, (const char *ns, const char *k, double d), { return Module.hal.nvsGet(UTF8ToString(ns), UTF8ToString(k), d); });
 EM_JS(void, js_nvs_put, (const char *ns, const char *k, double v), { Module.hal.nvsPut(UTF8ToString(ns), UTF8ToString(k), v); });
 EM_JS(void, js_nvs_clear, (const char *ns), { Module.hal.nvsClear(UTF8ToString(ns)); });
+EM_JS(void, js_wifi, (int on, const char *ssid), { Module.hal.wifi(on, on ? UTF8ToString(ssid) : ""); });
+EM_JS(char *, js_http_next, (), { const p = Module.hal.httpNext(); return p ? stringToNewUTF8(p) : 0; });
+EM_JS(char *, js_http_arg, (const char *k), { const v = Module.hal.httpArg(UTF8ToString(k)); return v === null ? 0 : stringToNewUTF8(v); });
+EM_JS(void, js_http_send, (int code, const char *type, const char *body), { Module.hal.httpSend(code, UTF8ToString(type), UTF8ToString(body)); });
 EM_ASYNC_JS(void, js_deep_sleep, (), { await Module.hal.deepSleep(); });
 
 // The firmware busy-waits in a few places (erase countdown). A real ESP32 keeps reading the pins
@@ -83,6 +91,24 @@ uint8_t TwoWire::requestFrom(uint8_t a, uint8_t n) {
   return n;
 }
 int TwoWire::read() { return rxPos < rxLen ? rx[rxPos++] : -1; }
+
+// ---- Wi-Fi + web server, bridged to the page ----
+static char apName[40] = {0};
+bool WiFiClass::mode(int m) { if (m == WIFI_OFF) js_wifi(0, ""); return true; }
+bool WiFiClass::softAP(const char *ssid, const char *) { strncpy(apName, ssid, 39); js_wifi(1, apName); return true; }
+bool WiFiClass::softAPdisconnect(bool) { js_wifi(0, ""); return true; }
+void WebServer::on(const char *path, Handler h) { if (n < MAXR) { paths[n] = path; handlers[n++] = h; } }
+void WebServer::handleClient() {
+  char *path = js_http_next();
+  if (!path) return;
+  bool done = false;
+  for (int i = 0; i < n && !done; i++) if (strcmp(paths[i], path) == 0) { handlers[i](); done = true; }
+  if (!done && notFound) notFound();
+  free(path);
+}
+String WebServer::arg(const char *k) { char *v = js_http_arg(k); String s(v ? v : ""); free(v); return s; }
+bool WebServer::hasArg(const char *k) { char *v = js_http_arg(k); bool h = v != nullptr; free(v); return h; }
+void WebServer::send(int code, const char *type, const char *body) { js_http_send(code, type, body); }
 
 // ---- run the sketch: setup() once, loop() forever, yielding to the browser between passes ----
 void setup();

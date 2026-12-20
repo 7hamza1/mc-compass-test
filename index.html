@@ -7,11 +7,12 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0e0f12">
 <title>MC Compass test</title>
-<meta name="claude:search" content="A phone test bench for a 3-place GPS compass. It runs the compass firmware in the browser against the phone's GPS and compass, on a 3D model of the real case that can be turned and taken apart. Slide the switch, hold the save button and watch the 42-pixel needle respond, or add a place from a pasted map link on the Wi-Fi setup screen, including the Qibla.">
+<meta name="claude:search" content="A phone test bench for a 3-place GPS compass. It runs the compass firmware in the browser against the phone's GPS and compass, on a 3D model of the real case that can be turned and taken apart. Slide the switch, hold the save button and watch the 42-pixel needle respond.">
 <style>
 :root{--bg:#0e0f12;--fg:#ececef;--mut:#9a9ca6;--glass:rgba(22,23,28,.78);--line:rgba(255,255,255,.09);--ease:cubic-bezier(.16,1,.3,1);--c0:#ff3b2b;--c1:#3a78ff;--c2:#2fe066;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #stage{position:fixed;inset:0}
@@ -26,6 +27,15 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
 .dot{width:8px;height:8px;border-radius:50%;background:#666;flex:none;transition:background .3s}
 .dot.ok{background:#35d46a}.dot.warn{background:#f2b33d}.dot.bad{background:#ff5a4a}.dot.fake{background:#a98bff}
 #places-btn{margin-left:auto}
+#wifi-btn{margin-left:auto}#wifi-btn:not([hidden])+#places-btn{margin-left:0}
+.dot.wifi{background:#40a0ff;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+#phone{display:flex;flex-direction:column;align-items:center;gap:12px}
+.ph{width:min(300px,78vw);height:min(560px,58vh);border-radius:38px;background:#000;padding:10px;box-shadow:0 0 0 2px #333,0 20px 50px rgba(0,0,0,.5);display:flex;flex-direction:column}
+.ph .bar{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:#ddd;padding:6px 14px 8px}
+.ph iframe{flex:1;border:0;border-radius:28px;background:#111;width:100%}
+.ph .off{flex:1;display:grid;place-items:center;text-align:center;color:#999;padding:24px;font-size:14px;border-radius:28px;background:#111}
+.ex{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
 #views{position:fixed;top:calc(var(--st) + 54px);left:50%;transform:translateX(-50%);display:flex;padding:3px;border-radius:999px}
 #views button{height:32px;padding:0 12px;white-space:nowrap;border-radius:999px;color:var(--mut);font-size:13px;transition:background .2s var(--ease),color .15s}
 #views button[aria-pressed=true]{background:rgba(255,255,255,.13);color:var(--fg)}
@@ -91,21 +101,6 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
 .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:8px 0}
 .note{font-size:12.5px;color:var(--mut);margin:8px 0 0}
 .danger{color:#ff7a6c}
-/* Wi-Fi setup: a phone screen showing the page the compass serves */
-.wbar{display:flex;align-items:center;gap:8px;margin:4px 44px 12px 0;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.06);font-size:12.5px;color:var(--mut)}
-.wbar i{width:8px;height:8px;border-radius:50%;background:#2fe066;flex:none}
-.wpage{background:#f4f4f6;color:#16171b;border-radius:18px;padding:16px}
-.wpage h2{margin:0 0 4px;font-size:18px;color:#16171b}
-.wpage p{margin:0 0 12px;font-size:13px;color:#5b5d66}
-.wpage label{display:block;font-size:12.5px;font-weight:600;margin:12px 0 6px}
-.wpage textarea{width:100%;min-height:64px;resize:vertical;border:1px solid #d3d4da;border-radius:12px;padding:10px;font-family:inherit;font-size:14px;line-height:1.35;color:#16171b;background:#fff}
-.wpage .seg{background:#e4e5ea}.wpage .seg button{color:#5b5d66}.wpage .seg button[aria-pressed=true]{background:#fff;color:#16171b;box-shadow:0 1px 3px rgba(0,0,0,.12)}
-.wpage .btn{background:#e4e5ea;color:#16171b}
-#w-save{width:100%;height:46px;margin-top:14px;border-radius:14px;background:#16171b;color:#fff;font-weight:650;font-size:15px}
-#w-save:disabled{opacity:.35}
-#w-out{min-height:18px;font-size:13px;margin-top:8px}
-#w-out.err{color:#c2321f}#w-out.ok{color:#18803c}
-.place .q{font-size:11px;font-weight:600;color:#2fe066;margin-left:6px}
 
 /* part card */
 #card{position:fixed;left:50%;top:calc(var(--st) + 100px);transform:translate(-50%,-6px);width:min(340px,calc(100% - 24px));border-radius:16px;padding:12px 14px;opacity:0;pointer-events:none;transition:opacity .18s,transform .22s var(--ease)}
@@ -136,6 +131,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
 <div id="top">
   <button class="chip glass" id="gps-chip" aria-label="Location source"><i class="dot" id="gps-dot"></i><span id="gps-txt">GPS</span></button>
   <button class="chip glass" id="hdg-chip" aria-label="Compass source"><i class="dot" id="hdg-dot"></i><span id="hdg-txt">Compass</span></button>
+  <button class="chip glass" id="wifi-btn" aria-haspopup="dialog" hidden><i class="dot wifi"></i>Wi-Fi</button>
   <button class="chip glass" id="places-btn" aria-haspopup="dialog">Places</button>
 </div>
 <nav id="views" class="glass" aria-label="View">
@@ -175,13 +171,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
   <h2>Saved places</h2>
   <div id="plist"></div>
   <p class="note">Read straight from the compass memory. Saved places stay after power off and reload.</p>
-  <div class="row"><span>Add a place you are not at</span><button class="btn" id="setup-btn">Wi-Fi setup</button></div>
   <h3>How to use</h3>
   <div class="gest">
     <b>Slide 1 2 3</b><span>Pick a place. Its number flashes.</span>
     <b>Hold SAVE 3 s</b><span>A bar fills. Saves where you stand, replacing that slot.</span>
     <b>Tap SAVE</b><span>Shows the distance.</span>
+    <b>Tap 2×</b><span>Qibla on/off: gold needle points to the Kaaba.</span>
     <b>Tap 3×</b><span>Clear only this place (tap again to cancel).</span>
+    <b>Tap 4×</b><span>Wi-Fi setup: add a place from a phone, no need to be there.</span>
     <b>Tap 5×</b><span>Calibrate: turn around slowly for 15 s.</span>
     <b>Tap 8×</b><span>Erase all 3 places (tap again to cancel).</span>
   </div>
@@ -189,21 +186,14 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
   <div class="row"><span>Wipe compass memory</span><button class="btn danger" id="wipe">Wipe</button></div>
 </section>
 
-<section class="sheet glass" id="setup" role="dialog" aria-label="Wi-Fi setup">
+<section class="sheet glass" id="wifisheet" role="dialog" aria-label="Phone joined to the compass Wi-Fi">
   <button class="x" aria-label="Close">✕</button>
-  <div class="wbar"><i></i><span>Wi-Fi: <b>MC-Compass</b> · 192.168.4.1</span></div>
-  <div class="wpage">
-    <h2>MC Compass setup</h2>
-    <p>Paste a Google Maps link or type coordinates. The compass will point there, even if you have never been.</p>
-    <label for="w-in">Place</label>
-    <textarea id="w-in" rows="2" placeholder="https://www.google.com/maps/@21.4225,39.8262,17z  or  21.4225, 39.8262" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
-    <div class="row" style="justify-content:flex-start"><button class="btn" id="w-qibla">Qibla (Kaaba)</button><button class="btn" id="w-here">Where I am</button></div>
-    <label>Save to</label>
-    <div class="seg" id="w-slot"><button data-i="0">1</button><button data-i="1">2</button><button data-i="2">3</button></div>
-    <button id="w-save" disabled>Save</button>
-    <div id="w-out" aria-live="polite"></div>
+  <h2>Your phone, on the compass Wi-Fi</h2>
+  <div id="phone">
+    <div class="ph"><div class="bar"><span id="ph-net">Wi-Fi off</span><span>12:00</span></div><div class="off" id="ph-off">Compass Wi-Fi is off.<br><br>Tap SAVE 4 times on the compass.</div><iframe id="ph-frame" title="Compass setup page" hidden></iframe></div>
+    <div class="ex"><button class="btn" data-ex="https://www.google.com/maps/place/Kaaba/@21.4224779,39.8251832,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d21.4224779!4d39.8262118">Paste: Maps link</button><button class="btn" data-ex="48.8584, 2.2945">Paste: numbers</button><button class="btn" data-ex="https://maps.app.goo.gl/Xy12Ab">Paste: short link</button></div>
   </div>
-  <p class="note">On the board: tap SAVE 4 times to start setup, then join the <b>MC-Compass</b> Wi-Fi on your phone and this page opens. No app or internet needed. Here it writes straight into the simulated compass memory and restarts it. A place at the Kaaba makes the needle show the Qibla.</p>
+  <p class="note">This is the real page the compass serves. On the real device it opens by itself when you join its Wi-Fi.</p>
 </section>
 
 <section class="sheet glass" id="sensors" role="dialog" aria-label="Sensors">

@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")"
 : "${FW:?set FW to the Firmware/src folder}"
-em++ -O2 -std=c++17 -Ihal -I"$FW" hal/hal.cpp "$FW"/main.cpp "$FW"/display.cpp "$FW"/gnss.cpp "$FW"/magnetometer.cpp "$FW"/slots.cpp \
-  -sASYNCIFY -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=Firmware -sSINGLE_FILE=1 -sENVIRONMENT=web,node -sSTACK_SIZE=65536 \
+em++ -O2 -std=c++17 -Ihal -I"$FW" hal/hal.cpp "$FW"/main.cpp "$FW"/display.cpp "$FW"/gnss.cpp "$FW"/magnetometer.cpp "$FW"/slots.cpp "$FW"/wifisetup.cpp \
+  -sASYNCIFY -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=Firmware -sSINGLE_FILE=1 -sENVIRONMENT=web,node -sSTACK_SIZE=65536 -sDEFAULT_LIBRARY_FUNCS_TO_INCLUDE='$stringToNewUTF8' \
   -o ../firmware.mjs
 echo "built ../firmware.mjs"

@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #include <algorithm>
+#include <string>
 
 #define LOW 0
 #define HIGH 1
@@ -38,3 +39,21 @@ class HardwareSerial {
   int read();
 };
 extern HardwareSerial Serial1;
+
+// Minimal Arduino String: only what the firmware uses.
+class String {
+  std::string v;
+ public:
+  String() {}
+  String(const char *s) : v(s ? s : "") {}
+  String(const std::string &s) : v(s) {}
+  const char *c_str() const { return v.c_str(); }
+  unsigned length() const { return (unsigned)v.size(); }
+  long toInt() const { return atol(v.c_str()); }
+};
+
+class EspClass {
+ public:
+  uint64_t getEfuseMac() { return 0x1A2B3C4D5E6FULL << 8; }
+};
+extern EspClass ESP;
