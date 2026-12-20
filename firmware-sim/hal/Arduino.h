@@ -24,6 +24,7 @@ using std::max;
 
 uint32_t millis();
 void delay(uint32_t ms);
+inline void delayMicroseconds(uint32_t) {}
 void pinMode(uint8_t pin, uint8_t mode);
 int digitalRead(uint8_t pin);
 void digitalWrite(uint8_t pin, uint8_t v);

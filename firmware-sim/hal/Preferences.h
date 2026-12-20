@@ -11,6 +11,8 @@ class Preferences {
   void end() {}
   bool clear();
   bool getBool(const char *k, bool d = false) { return get(k, d ? 1 : 0) != 0; }
+  uint8_t getUChar(const char *k, uint8_t d = 0) { return (uint8_t)get(k, d); }
+  size_t putUChar(const char *k, uint8_t v) { put(k, v); return 1; }
   int32_t getInt(const char *k, int32_t d = 0) { return (int32_t)get(k, d); }
   double getDouble(const char *k, double d = 0) { return get(k, d); }
   float getFloat(const char *k, float d = 0) { return (float)get(k, d); }

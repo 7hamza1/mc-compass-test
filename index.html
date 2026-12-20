@@ -165,6 +165,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
     <b>Slide 1 2 3</b><span>Pick a place. Its number flashes.</span>
     <b>Hold SAVE 3 s</b><span>A bar fills. Saves where you stand, replacing that slot.</span>
     <b>Tap SAVE</b><span>Shows the distance.</span>
+    <b>Tap 3×</b><span>Clear only this place (tap again to cancel).</span>
     <b>Tap 5×</b><span>Calibrate: turn around slowly for 15 s.</span>
     <b>Tap 8×</b><span>Erase all 3 places (tap again to cancel).</span>
   </div>
@@ -180,6 +181,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
   <div class="seg" id="gps-sig" style="margin-top:8px"><button data-s="good">Good signal</button><button data-s="weak">Weak</button><button data-s="none">No signal</button></div>
   <h3>Direction</h3>
   <div class="seg" id="hdg-mode"><button data-m="real">Phone compass</button><button data-m="fake">Fake</button></div>
+  <h3>Battery</h3>
+  <div class="seg" id="bat"><button data-v="3950">Full</button><button data-v="3400">Low</button><button data-v="3200">Empty</button></div>
   <p class="note" id="sens-note">Fake mode adds a dial and walk buttons under the SAVE button. Hold the phone flat, top edge forward, like the compass.</p>
 </section>
 

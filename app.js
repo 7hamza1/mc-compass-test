@@ -183,6 +183,7 @@ function hint() {
   let h;
   const p = dev.places()[dev.slot];
   if (!dev.on) h = 'Switch <b>Power</b> on';
+  else if (dev.asleep) h = 'Battery empty: it switched itself off. Charge, then switch Power off and on';
   else if (dev.button) h = 'Keep holding to save…';
   else if (!p.used) h = `Place ${dev.slot + 1} is empty. <b>Hold SAVE 3 s</b> to save here`;
   else h = '<b>Tap</b> distance · <b>Hold 3 s</b> replace · <b>Places</b> for more';
@@ -197,6 +198,7 @@ function syncSim() {
   $('#step').style.display = $('#jump').style.display = sens.gpsMode === 'fake' ? '' : 'none';
   document.querySelectorAll('#gps-mode button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === sens.gpsMode));
   document.querySelectorAll('#hdg-mode button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === sens.hdgMode));
+  document.querySelectorAll('#bat button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === dev.batteryMv));
   document.querySelectorAll('#gps-sig button').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.s === sens.sig); b.disabled = sens.gpsMode !== 'fake'; b.style.opacity = sens.gpsMode === 'fake' ? 1 : 0.4; });
   keep('mc3.gpsMode', sens.gpsMode); keep('mc3.hdgMode', sens.hdgMode); keep('mc3.sig', sens.sig);
 }
@@ -206,6 +208,8 @@ document.querySelectorAll('#gps-mode button').forEach((b) => b.addEventListener(
 }));
 document.querySelectorAll('#hdg-mode button').forEach((b) => b.addEventListener('click', () => { sens.hdgMode = b.dataset.m; if (b.dataset.m === 'real') startCompass(); syncSim(); }));
 document.querySelectorAll('#gps-sig button').forEach((b) => b.addEventListener('click', () => { sens.sig = b.dataset.s; syncSim(); }));
+// battery level as the firmware's battery-sense pin sees it (low = needle blinks, empty = it switches itself off)
+document.querySelectorAll('#bat button').forEach((b) => b.addEventListener('click', () => { dev.batteryMv = +b.dataset.v; syncSim(); }));
 const walk = (m) => { tick(); sens.fake = move(sens.fake, heading(), m); keep('mc3.fakePos', sens.fake); };
 $('#step').addEventListener('click', () => walk(10));
 $('#jump').addEventListener('click', () => walk(1000));

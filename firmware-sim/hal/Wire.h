@@ -1,4 +1,4 @@
-// I2C stand-in with a simulated QMC5883P at 0x2C. Field direction comes from the phone's compass.
+// I2C stand-in with a simulated magnetometer: MMC5603NJ at 0x30 (v2 board) or QMC5883P at 0x2C (original board). Field direction comes from the phone's compass.
 #pragma once
 #include <Arduino.h>
 class TwoWire {

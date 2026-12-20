@@ -1,5 +1,6 @@
 // Runs the real compass firmware (compiled to WebAssembly) against simulated hardware.
-// Pins: 9 = SAVE button, 7 / 10 = slot switch, 0 = GPS power. Everything else is the firmware's own code.
+// v2 board pins: 9 = SAVE button, 3/7/8/10 = the 4 contacts of the slot switch, 0 = GPS power, 2 = LED power,
+// 1 = battery sense. Everything else is the firmware's own code.
 export function createDevice(Firmware, opts = {}) {
   const clock = opts.clock || { now: () => performance.now(), sleep: (ms) => new Promise((r) => setTimeout(r, ms)) };
   const store = opts.store || memStore();
@@ -10,9 +11,12 @@ export function createDevice(Firmware, opts = {}) {
     gps: null,                         // {lat, lon, acc} or null = no satellites
     gpsPowered: true,
     leds: new Uint8Array(42 * 3), brightness: 48,
+    batteryMv: 3950,                   // what the battery-sense divider sees
     onLeds: opts.onLeds || (() => {}), onState: opts.onState || (() => {}),
     nvs: store,
   };
+  const SW = [3, 7, 8, 10]; // slot switch contacts; position p joins contact p and p+1
+  let modes = {}, outs = {};
   let uart = [], lastNmea = -1e9, mod = null, tapReads = 3, tapSeen = false;
   dev.tap = () => { tapSeen = true; tapReads = 0; }; // press that may have ended before the firmware looked
 
@@ -48,19 +52,29 @@ export function createDevice(Firmware, opts = {}) {
           tapSeen = false;
           return 1;
         }
-        if (p === 7) return dev.slot === 0 ? 0 : 1;
-        if (p === 10) return dev.slot === 2 ? 0 : 1;
+        if (modes[p] === 1) return outs[p] ?? 0;
+        const k = SW.indexOf(p);
+        if (k >= 0) {  // a contact joined to one that the firmware drives LOW reads LOW
+          const partner = k === dev.slot ? k + 1 : k === dev.slot + 1 ? dev.slot : -1;
+          if (partner >= 0 && modes[SW[partner]] === 1 && outs[SW[partner]] === 0) return 0;
+        }
         return 1;
       },
-      pinWrite: (p, v) => { if (p === 0) { dev.gpsPowered = v === 0; } },
+      pinMode: (p, m) => { modes[p] = m; },
+      pinWrite: (p, v) => {
+        outs[p] = v;
+        if (p === 0) dev.gpsPowered = v === 0;
+        if (p === 2 && v === 0) { dev.leds.fill(0); dev.onLeds(dev.leds); }
+      },
+      vbat: () => dev.batteryMv,
       uartAvail: () => { pumpGps(); return uart.length ? 1 : 0; },
       uartRead: () => (uart.length ? uart.shift() : -1),
       heading: () => dev.heading,
-      leds: (px, br) => { if (!alive()) return; dev.leds.set(px); dev.brightness = br; dev.onLeds(dev.leds); },
+      leds: (px, br) => { if (!alive() || outs[2] === 0) return; dev.leds.set(px); dev.brightness = br; dev.onLeds(dev.leds); },
       nvsGet: (ns, k, d) => { const v = store.get(ns, k); return v === undefined ? d : v; },
       nvsPut: (ns, k, v) => { store.put(ns, k, v); dev.onState(); },
       nvsClear: (ns) => { store.clear(ns); dev.onState(); },
-      deepSleep: () => { dev.asleep = true; dev.leds.fill(0); dev.onLeds(dev.leds); return never; },
+      deepSleep: () => { dev.asleep = true; dev.leds.fill(0); dev.onLeds(dev.leds); dev.onState(); return never; },
     };
   }
 
@@ -69,7 +83,7 @@ export function createDevice(Firmware, opts = {}) {
     dev.gen++;
     dev.on = on;
     dev.asleep = false;
-    uart = [];
+    uart = []; modes = {}; outs = {};
     if (!on) { dev.leds.fill(0); dev.onLeds(dev.leds); dev.onState(); return; }
     dev.bootAt = clock.now() - 300; // the ESP32 takes ~0.3 s to boot
     lastNmea = -1e9;
