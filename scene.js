@@ -8,8 +8,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { GEO } from './geo.js?v=2612201302';
-import { BOM, lineTotal } from './bom.js?v=2612201302';
+import { GEO } from './geo.js?v=2612201311';
+import { BOM, lineTotal } from './bom.js?v=2612201311';
 
 const $ = (s) => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -114,12 +114,12 @@ function add(id, mesh) {
 // ---------------------------------------------------------------- materials
 const M = {
   case: std(0x1b1b1d, { roughness: 0.78 }), // filament #161616 from your 3MF
-  pcb: std(0x0f4a2a, { roughness: 0.45 }), // v3: green, cheapest
+  pcb: std(0x0f4a2a, { roughness: 0.45 }), // cost-down: green, cheapest
   edge: std(0x2a2a22, { roughness: 0.8 }),
   ic: std(0x16171a, { roughness: 0.4 }),
   shield: std(0xc9ccd2, { metalness: 0.9, roughness: 0.3 }),
   metal: std(0xb8bcc4, { metalness: 0.95, roughness: 0.25 }),
-  ledBody: std(0xe8c8c0, { roughness: 0.3 }), // clear red-lens 0603
+  ledBody: std(0xf2f0ea, { roughness: 0.4 }),
   capTan: std(0xc9944a, { roughness: 0.55 }),
   capBig: std(0xd8a24c, { roughness: 0.5 }),
   res: std(0x101010, { roughness: 0.5 }),
@@ -197,19 +197,19 @@ part('pcb', 0);
 }
 const ZT = 0.75; // PCB top
 
-// LEDs: v3 = 41 red 0603 LEDs (TM1640 driven) at the old pixel centres; light cells above them
+// LEDs (41 x XL-1615RGBC-WS2812B colour pixels) at the exact pad centres; light cells above them
 const ledEmit = Array.from({ length: 5 }, () => Array(10).fill(null));
 const glow = Array.from({ length: 5 }, () => Array(10).fill(null));
 part('leds', 10);
 {
-  const emG = new THREE.PlaneGeometry(1.0, 0.6);
+  const emG = new THREE.PlaneGeometry(1.1, 1.1);
   const glG = new THREE.PlaneGeometry(6.2, 6.2);
   for (let r = 0; r < 5; r++) for (let c = 0; c < 10; c++) {
     if (!GEO.mask[r][c]) continue;
     const x = -31.5 + 7 * c, y = 17.5 - 7 * r;
-    add('leds', at(box(1.6, 0.8, 0.55, M.ledBody), x, y, ZT + 0.275));
+    add('leds', at(box(2.0, 1.7, 0.85, M.ledBody), x, y, ZT + 0.425));
     const em = new THREE.MeshBasicMaterial({ color: 0x222222 });
-    add('leds', at(new THREE.Mesh(emG, em), x, y, ZT + 0.56));
+    add('leds', at(new THREE.Mesh(emG, em), x, y, ZT + 0.86));
     ledEmit[r][c] = em;
     const gm = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     const gq = at(new THREE.Mesh(glG, gm), x, y, 4.15);
@@ -265,8 +265,8 @@ Object.values(smd).forEach((s) => {
   if (r === 'C3' || r === 'C4') mesh = box(3.2, 1.6, 1.4, M.capBig);
   else if (r === 'D1') mesh = box(2.7, 1.6, 1.1, M.ic);
   else if (r === 'U4') mesh = box(1.6, 0.8, 0.6, std(0xff3b30, { emissive: 0x400000 }));
-  else if (r === 'H5' || r === 'U65') return; // v3: no GPS header, one FET fewer
-  else if (r === 'H5_unused') {
+  else if (r === 'U65') return; // cost-down: 2 power switches instead of 3
+  else if (r === 'H5') {
     const g = new THREE.Group();
     g.add(at(box(2.5, 12.7, 2.5, std(0x111111)), 0, 0, 1.25 + ZT));
     for (let i = 0; i < 5; i++) g.add(at(box(6, 0.64, 0.64, M.metal), 3.5, -5.08 + i * 2.54, ZT + 1.25));
@@ -290,26 +290,20 @@ part('slot', 10);
 add('slot', at(box(2.8, 9.6, 1.4, M.metal), 40.6, SLOT_Y, ZT + 0.7));
 const slotLever = add('slot', at(box(1.4, 1.2, 1.0, std(0x111111)), 42.7, SLOT_Y, ZT + 0.7));
 
-// v3 (board NOT drawn yet, spots are guesses): GPS module soldered where the old header was,
-// 18x18 ceramic antenna in the free bottom-right corner, TM1640 driver where the top-right pixel used to be
-part('gps', 10);
-add('gps', at(box(10.1, 9.7, 2.2, M.shield), 7, -21.5, ZT + 1.1));
-part('ant', 14);
-add('ant', at(box(18, 18, 4, M.ceramic), 22.5, -20.5, ZT + 2));
-add('ant', at(box(13, 13, 0.06, std(0xd9d9d9, { metalness: 0.9, roughness: 0.3 })), 22.5, -20.5, ZT + 4.03));
-part('drv', 10);
+// GPS module board in the back pocket extension, next to header H5
+part('gps', -14);
 {
-  const d = add('drv', at(box(10.2, 5.3, 1.8, M.ic), 33.5, 17, ZT + 0.9));
-  for (let i = 0; i < 14; i++) for (const sY of [-1, 1]) add('drv', at(box(0.3, 1.2, 0.2, M.metal), 33.5 - 4.225 + i * 0.65, 17 + sY * 3.2, ZT + 0.1));
-  void d;
+  const x0 = 11.5, y0 = -22;
+  add('gps', at(box(13.1, 15.7, 0.8, M.gpsPcb), x0 + 6.55, y0, -2.35));
+  add('gps', at(box(10.1, 9.7, 1.6, M.shield), x0 + 7.2, y0 + 2.2, -1.15));
 }
 
-// battery: 300 mAh LiPo in the back pocket (size guessed, 2.1 mm like the old pouch)
+// battery: cost-down 300 mAh LiPo in the back pocket (size guessed, 2.1 mm like the old pouch)
 part('bat', -22);
 add('bat', at(box(36, 32, 2.1, M.pouch), 0, 4, -2.6));
 add('bat', at(box(6, 4, 1.2, std(0x1a1a1a)), 15, -12.5, -2.0));
 
-// v3: snap-fit case, no screws
+// cost-down: snap-fit case, no screws
 
 // caps: your PowerButton + CalibrateButton meshes, and a matching slot cap
 part('caps', 26);

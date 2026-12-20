@@ -1,13 +1,13 @@
 // MC Compass phone test bench.
 // The compass logic is NOT re-written here: firmware.mjs is Firmware/src (main.cpp, slots.cpp, display.cpp,
 // gnss.cpp, magnetometer.cpp) compiled unchanged to WebAssembly. This file only wires the phone's sensors
-// and touch controls to its pins, and draws its 41 LEDs on the 3D model as v3 red on/off LEDs.
-import Firmware from './firmware.mjs?v=2612201302';
-import { createDevice, memStore } from './device.js?v=2612201302';
+// and touch controls to its pins, and draws its 41 colour LEDs on the 3D model.
+import Firmware from './firmware.mjs?v=2612201311';
+import { createDevice, memStore } from './device.js?v=2612201311';
 import {
   THREE, scene, camera, controls, renderer, composer, bloom, parts, pickables, ledEmit, glow, frontMesh,
   pwrCap, calCap, slotCap, slotLever, SLOT_Y, SLOT_STEP, BOM, reduced,
-} from './scene.js?v=2612201302';
+} from './scene.js?v=2612201311';
 
 const $ = (s) => document.querySelector(s);
 const COLORS = ['#ff3b2b', '#3a78ff', '#2fe066'];
@@ -419,11 +419,12 @@ function pushLeds() {
     if (!em) continue;
     const R = L[i * 3], G = L[i * 3 + 1], B = L[i * 3 + 2];
     if (R | G | B) {
-      // v3: plain red LEDs on a TM1640. Each LED is only on or off (one brightness for all),
-      // so every colour and every dim pixel the firmware draws comes out as the same full red.
-      em.color.setRGB(1, 0.06, 0.03, THREE.SRGBColorSpace).multiplyScalar(4 * k);
-      gl.color.setRGB(1, 0.07, 0.03, THREE.SRGBColorSpace).multiplyScalar(1.15);
-      gl.opacity = Math.min(1, 0.18 + 0.85 * Math.sqrt(k)) * (sel && sel !== 'leds' ? 0.15 : 1);
+      // light through the acrylic: the cell takes the LED's colour, fainter pixels let more of the print show
+      const m = Math.max(R, G, B);
+      col.setRGB(R / m, G / m, B / m, THREE.SRGBColorSpace);
+      em.color.copy(col).multiplyScalar(4 * (m / 255) * k);
+      gl.color.copy(col).multiplyScalar(1.15);
+      gl.opacity = Math.min(1, 0.18 + 0.85 * Math.sqrt((m / 255) * k)) * (sel && sel !== 'leds' ? 0.15 : 1);
     } else { em.color.setHex(0x1c1c1c); gl.opacity = 0; }
   }
 }
