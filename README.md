@@ -2,7 +2,7 @@
 
 Open the page on a phone, tap **Turn on**, allow location and motion. The 3D compass then runs the
 real compass firmware: your phone's GPS feeds its GPS input, your phone's compass feeds its
-magnetometer, and its 42 LEDs light up on the model.
+magnetometer, and its 41 LEDs light up on the model (v3: plain red LEDs, on or off).
 
 - **SAVE**: tap = distance, hold 3 s = save here, 2 taps = Qibla, 3 taps = clear this place, 4 taps = Wi-Fi setup (the app shows a phone joined to it), 5 taps = calibrate, 8 taps = erase all
 - **1 2 3 slider**: pick a place

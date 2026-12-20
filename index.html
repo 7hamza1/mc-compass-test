@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0e0f12">
 <title>MC Compass test</title>
-<meta name="claude:search" content="A phone test bench for a 3-place GPS compass. It runs the compass firmware in the browser against the phone's GPS and compass, on a 3D model of the real case that can be turned and taken apart. Slide the switch, hold the save button and watch the 42-pixel needle respond.">
+<meta name="claude:search" content="A phone test bench for a 3-place GPS compass. It runs the compass firmware in the browser against the phone's GPS and compass, on a 3D model of the real case that can be turned and taken apart. Slide the switch, hold the save button and watch the 41-LED red needle respond.">
 <style>
 :root{--bg:#0e0f12;--fg:#ececef;--mut:#9a9ca6;--glass:rgba(22,23,28,.78);--line:rgba(255,255,255,.09);--ease:cubic-bezier(.16,1,.3,1);--c0:#ff3b2b;--c1:#3a78ff;--c2:#2fe066;
   --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
@@ -22,6 +22,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
 .glass{background:var(--glass);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid var(--line)}
 
 /* top */
+#start .v3{font-size:12.5px;color:#ff9b8f;max-width:300px;margin:8px auto 0}
 #top{position:fixed;top:calc(var(--st) + 10px);left:12px;right:12px;display:flex;gap:8px;align-items:center}
 .chip{height:36px;padding:0 12px;border-radius:999px;display:flex;align-items:center;gap:7px;font-size:13px;white-space:nowrap}
 .dot{width:8px;height:8px;border-radius:50%;background:#666;flex:none;transition:background .3s}
@@ -213,10 +214,11 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
   <div>
     <h1>MC Compass</h1>
     <p>Runs the real compass firmware on your phone's GPS and compass.</p>
+    <p class="v3">v3 board preview: 41 red LEDs, on or off only. The v3 board is not drawn yet, so part spots are guesses.</p>
     <button id="go">Turn on</button>
     <div id="load">Loading…</div>
   </div>
 </div>
-<script type="module" src="./app.js?v=2612201230"></script>
+<script type="module" src="./app.js?v=2612201302"></script>
 </body>
 </html>
