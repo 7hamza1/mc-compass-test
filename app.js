@@ -39,8 +39,10 @@ const fmt = (d) => (d < 1000 ? `${Math.floor(d)} m` : d < 100000 ? `${(d / 1000)
 const dev = createDevice(Firmware, { store: memStore('mc3.nvs'), onState: () => renderPlaces(), onWifi: (n) => onWifi(n) });
 
 // ------------------------------------------------------------ sensors
+// Inside a Claude link the page runs in a frame that refuses location and motion: start on fake sensors there.
+const framed = (() => { try { return window.top !== window; } catch { return true; } })();
 const sens = {
-  gpsMode: load('mc3.gpsMode', 'real'), hdgMode: load('mc3.hdgMode', 'real'), sig: load('mc3.sig', 'good'),
+  gpsMode: framed ? 'fake' : load('mc3.gpsMode', 'real'), hdgMode: framed ? 'fake' : load('mc3.hdgMode', 'real'), sig: load('mc3.sig', 'good'),
   real: null, realAt: 0, gpsErr: '', realHdg: null, realHdgAt: 0,
   fake: load('mc3.fakePos', { lat: 51.50073, lon: -0.12463 }), fakeHdg: 0,
 };
