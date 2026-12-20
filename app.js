@@ -4,6 +4,7 @@
 // and touch controls to its pins, and draws its 42 LEDs on the 3D model.
 import Firmware from './firmware.mjs';
 import { createDevice, memStore } from './device.js';
+import { parsePlace, writePlace, isKaaba, KAABA } from './setup.js';
 import {
   THREE, scene, camera, controls, renderer, composer, bloom, parts, pickables, ledEmit, glow, frontMesh,
   pwrCap, calCap, slotCap, slotLever, SLOT_Y, SLOT_STEP, BOM, reduced,
@@ -233,6 +234,38 @@ $('#places-btn').addEventListener('click', () => openSheet('places'));
 $('#gps-chip').addEventListener('click', () => openSheet('sensors'));
 $('#hdg-chip').addEventListener('click', () => openSheet('sensors'));
 document.querySelectorAll('.sheet .x').forEach((b) => b.addEventListener('click', () => b.parentElement.classList.remove('on')));
+// ------------------------------------------------------------ Wi-Fi setup page (paste a Maps link, or Qibla)
+const wIn = $('#w-in'), wOut = $('#w-out'), wSave = $('#w-save');
+let wSlot = 0, wPlace = null;
+function wCheck() {
+  const r = wIn.value.trim() ? parsePlace(wIn.value) : null;
+  wPlace = r && !r.error ? r : null;
+  wOut.className = r ? (r.error ? 'err' : 'ok') : '';
+  wOut.textContent = !r ? '' : r.error || `${isKaaba(r) ? 'Kaaba, Makkah' : 'Found'}: ${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}`;
+  wSave.disabled = !wPlace;
+  document.querySelectorAll('#w-slot button').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.i === wSlot));
+}
+$('#setup-btn').addEventListener('click', () => { wSlot = dev.slot; wCheck(); openSheet('setup'); });
+wIn.addEventListener('input', wCheck);
+document.querySelectorAll('#w-slot button').forEach((b) => b.addEventListener('click', () => { wSlot = +b.dataset.i; wCheck(); }));
+$('#w-qibla').addEventListener('click', () => { wIn.value = `${KAABA.lat}, ${KAABA.lon}`; wCheck(); });
+$('#w-here').addEventListener('click', () => {
+  const g = here();
+  if (!g) { wOut.className = 'err'; wOut.textContent = 'No location yet.'; return; }
+  wIn.value = `${g.lat.toFixed(6)}, ${g.lon.toFixed(6)}`; wCheck();
+});
+wSave.addEventListener('click', async () => {
+  if (!wPlace) return;
+  const used = dev.places()[wSlot].used;
+  tick();
+  wSave.disabled = true;
+  await writePlace(dev, wSlot, wPlace);
+  setSlot(wSlot, false);
+  wOut.className = 'ok';
+  wOut.textContent = `Saved to place ${wSlot + 1}${used ? ' (replaced)' : ''}. The compass restarted and now points there.`;
+  renderPlaces();
+});
+
 let wipeArmed = 0;
 $('#wipe').addEventListener('click', async (e) => {
   const b = e.currentTarget;
@@ -263,6 +296,7 @@ function renderPlaces() {
     d.className = 'd';
     if (p.used) {
       t.textContent = `Place ${i + 1}`;
+      if (isKaaba(p)) { const q = document.createElement('span'); q.className = 'q'; q.textContent = 'Qibla'; t.append(q); }
       s.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)}`;
       if (me) { const m = dist(me, p); d.textContent = m < 15 ? 'Here' : fmt(m); }
       else d.textContent = '—';
