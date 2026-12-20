@@ -2,17 +2,18 @@
 // The compass logic is NOT re-written here: firmware.mjs is Firmware/src (main.cpp, slots.cpp, display.cpp,
 // gnss.cpp, magnetometer.cpp) compiled unchanged to WebAssembly. This file only wires the phone's sensors
 // and touch controls to its pins, and draws its 42 LEDs on the 3D model.
-import Firmware from './firmware.mjs?v=2612200958';
-import { createDevice, memStore } from './device.js?v=2612200958';
+import Firmware from './firmware.mjs?v=2612201230';
+import { createDevice, memStore } from './device.js?v=2612201230';
 import {
   THREE, scene, camera, controls, renderer, composer, bloom, parts, pickables, ledEmit, glow, frontMesh,
   pwrCap, calCap, slotCap, slotLever, SLOT_Y, SLOT_STEP, BOM, reduced,
-} from './scene.js?v=2612200958';
+} from './scene.js?v=2612201230';
 
 const $ = (s) => document.querySelector(s);
 const COLORS = ['#ff3b2b', '#3a78ff', '#2fe066'];
 const KAABA = { lat: 21.422487, lon: 39.826206 };
-const LED_MAP = [[-1, -1, 8, 9, 18, 19, 28, 29, 37, 38], [-1, 1, 7, 10, 17, 20, 27, 30, 36, 39], [0, 2, 6, 11, 16, 21, 26, 31, 35, 40], [-1, 3, 5, 12, 15, 22, 25, 32, 34, 41], [-1, -1, 4, 13, 14, 23, 24, 33, -1, -1]];
+// v2 board: 41 LEDs, the top-right pixel (row 0, col 9) is gone. Same map as display.cpp (BOARD_V2).
+const LED_MAP = [[-1, -1, 8, 9, 18, 19, 28, 29, 37, -1], [-1, 1, 7, 10, 17, 20, 27, 30, 36, 38], [0, 2, 6, 11, 16, 21, 26, 31, 35, 39], [-1, 3, 5, 12, 15, 22, 25, 32, 34, 40], [-1, -1, 4, 13, 14, 23, 24, 33, -1, -1]];
 const rad = (d) => (d * Math.PI) / 180;
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -412,7 +413,7 @@ LED_MAP.forEach((row, r) => row.forEach((i, c) => { if (i >= 0) ledRC[i] = [r, c
 const col = new THREE.Color();
 function pushLeds() {
   const L = dev.leds, k = dev.brightness / 48;
-  for (let i = 0; i < 42; i++) {
+  for (let i = 0; i < ledRC.length; i++) {
     const [r, c] = ledRC[i];
     const em = ledEmit[r][c], gl = glow[r][c];
     if (!em) continue;

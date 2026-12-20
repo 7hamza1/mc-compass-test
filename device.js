@@ -77,7 +77,7 @@ export function createDevice(Firmware, opts = {}) {
       uartAvail: () => { pumpGps(); return uart.length ? 1 : 0; },
       uartRead: () => (uart.length ? uart.shift() : -1),
       heading: () => dev.heading,
-      leds: (px, br) => { if (!alive() || outs[2] === 0) return; dev.leds.set(px); dev.brightness = br; dev.onLeds(dev.leds); },
+      leds: (px, br) => { if (!alive() || outs[2] === 0) return; dev.leds.fill(0); dev.leds.set(px); dev.brightness = br; dev.onLeds(dev.leds); },
       nvsGet: (ns, k, d) => { const v = store.get(ns, k); return v === undefined ? d : v; },
       nvsPut: (ns, k, v) => { store.put(ns, k, v); dev.onState(); },
       nvsClear: (ns) => { store.clear(ns); dev.onState(); },
