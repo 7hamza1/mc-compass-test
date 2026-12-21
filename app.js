@@ -38,6 +38,7 @@ const fmt = (d) => (d < 1000 ? `${Math.floor(d)} m` : d < 100000 ? `${(d / 1000)
 
 // ------------------------------------------------------------ the device
 const dev = createDevice(Firmware, { store: memStore('mc3.nvs'), onState: () => renderPlaces(), onWifi: (n) => onWifi(n) });
+window.mcDev = dev;  // for automated tests
 
 // ------------------------------------------------------------ sensors
 // Inside a Claude link the page runs in a frame that refuses location and motion: start on fake sensors there.
@@ -189,7 +190,6 @@ function hint() {
   if (!dev.on) h = 'Switch <b>Power</b> on';
   else if (dev.asleep) h = 'Battery empty: it switched itself off. Charge, then switch Power off and on';
   else if (dev.button) h = 'Keep holding to save…';
-  else if (dev.wifi) h = 'Compass Wi-Fi is on. Add a place on the <b>phone</b>. Tap SAVE once to finish';
   else if (!p.used) h = `Place ${dev.slot + 1} is empty. <b>Hold SAVE 3 s</b> to save here`;
   else h = '<b>Tap</b> distance · <b>Hold 3 s</b> replace · <b>Places</b> for more';
   hintEl.innerHTML = h;
@@ -229,39 +229,19 @@ $('#jump').addEventListener('click', () => walk(1000));
   dial.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') sens.fakeHdg = (sens.fakeHdg + 350) % 360; if (e.key === 'ArrowRight') sens.fakeHdg = (sens.fakeHdg + 10) % 360; });
 }
 
-// ------------------------------------------------------------ Wi-Fi setup: a simulated phone joined to the compass
+// ------------------------------------------------------------ send by light: the real send page flashes at the simulated light sensor
 const phFrame = $('#ph-frame');
-let lastPage = '';
-function onWifi(name) {
-  $('#wifi-btn').hidden = !name;
-  $('#ph-net').textContent = name ? 'Wi-Fi: ' + name : 'Wi-Fi off';
-  $('#ph-off').hidden = !!name;
-  phFrame.hidden = !name;
-  if (name) { tick(); loadPage('/'); openSheet('wifisheet', true); }
-  else { lastPage = ''; $('#wifisheet').classList.remove('on'); }  // Wi-Fi went off: back to the compass
-  hint();
-}
-async function loadPage(path, args) {
-  const r = await dev.request(path, args);
-  if (!r) return;
-  lastPage = r.body;
-  // a place was saved: step the phone aside so the compass's confirm flash is visible (Wi-Fi chip brings it back)
-  if (r.body.includes("class='m ok'")) setTimeout(() => $('#wifisheet').classList.remove('on'), 350);
-  const d = phFrame.contentDocument;
-  d.open(); d.write(r.body); d.close();
-  // the page is plain HTML with a form: send its submit to the compass like a phone browser would
-  d.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const f = e.target, a = {};
-    new FormData(f).forEach((v, k) => (a[k] = v));
-    loadPage(new URL(f.getAttribute('action') || '/', 'http://192.168.4.1').pathname, a);
-  });
-}
-$('#wifi-btn').addEventListener('click', () => { if (dev.wifi && !lastPage) loadPage('/'); openSheet('wifisheet'); });
-document.querySelectorAll('[data-ex]').forEach((b) => b.addEventListener('click', () => {
-  const ta = phFrame.contentDocument?.querySelector('textarea');
-  if (ta) { ta.value = b.dataset.ex; ta.focus(); }
-}));
+function onWifi() {}  // no Wi-Fi on this branch
+const flashLevel = () => { try { return phFrame.contentWindow.flashLevel || 0; } catch { return 0; } };
+const sending = () => $('#wifisheet').classList.contains('on') && !!phFrame.contentWindow?.sending?.();
+// sensor sees the phone screen while the page is sending, else room light
+Object.defineProperty(dev, 'light', { get: () => (sending() ? 8 + 292 * flashLevel() : 120), set: () => {}, configurable: true });
+let placesSeen = '';
+setInterval(() => {  // a place arrived: stop the flashing and show the compass's tick
+  const now = JSON.stringify(dev.places());
+  if (now !== placesSeen) { if (placesSeen && sending()) { phFrame.contentWindow.stopFlash(); setTimeout(() => $('#wifisheet').classList.remove('on'), 300); } placesSeen = now; }
+}, 200);
+$('#wifi-btn').addEventListener('click', () => openSheet('wifisheet'));
 
 // ------------------------------------------------------------ sheets
 function openSheet(id, keep = false) {
@@ -500,7 +480,8 @@ const ease = (t) => 1 - (1 - t) ** 3;
 let last = performance.now();
 let paused = false; // tests only: stop drawing so a software-rendered browser keeps up
 function frame(now) {
-  if (paused) { requestAnimationFrame(frame); return; }
+  // while the send page flashes, the compass is "face-down": skip 3D drawing so the firmware gets the CPU
+  if (paused || sending()) { last = now; requestAnimationFrame(frame); return; }
   const dt = Math.min(0.05, (now - last) / 1000);
   last = now;
   const k = reduced ? 1 : 1 - Math.exp(-dt * 7);

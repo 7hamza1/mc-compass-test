@@ -12,6 +12,7 @@ export function createDevice(Firmware, opts = {}) {
     gpsPowered: true,
     leds: new Uint8Array(42 * 3), brightness: 48,
     batteryMv: 3950,                   // what the battery-sense divider sees
+    light: 120,                        // what the BH1750 light sensor reads (room light)
     wifi: null,                        // network name while the compass's Wi-Fi is on
     onWifi: opts.onWifi || (() => {}), onPage: opts.onPage || (() => {}),
     onLeds: opts.onLeds || (() => {}), onState: opts.onState || (() => {}),
@@ -77,6 +78,7 @@ export function createDevice(Firmware, opts = {}) {
       uartAvail: () => { pumpGps(); return uart.length ? 1 : 0; },
       uartRead: () => (uart.length ? uart.shift() : -1),
       heading: () => dev.heading,
+      light: () => Math.round(dev.light),
       leds: (px, br) => { if (!alive() || outs[2] === 0) return; dev.leds.fill(0); dev.leds.set(px); dev.brightness = br; dev.onLeds(dev.leds); },
       nvsGet: (ns, k, d) => { const v = store.get(ns, k); return v === undefined ? d : v; },
       nvsPut: (ns, k, v) => { store.put(ns, k, v); dev.onState(); },

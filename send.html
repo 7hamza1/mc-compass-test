@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111">
+<title>Send a place to MC Compass</title>
+<style>
+:root{--c0:#ff3b2b;--c1:#3a78ff;--c2:#2fe066}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#111;color:#eee;font:17px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+main{max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 20px) 20px 24px}
+h1{font-size:24px;margin:4px 0 18px}
+textarea{width:100%;height:96px;font:inherit;font-size:16px;padding:12px;border-radius:12px;border:1px solid #444;background:#1c1c1c;color:#eee;resize:none}
+.slots{display:flex;gap:12px;margin:16px 0}
+.slots label{flex:1;height:52px;border-radius:14px;border:2px solid #333;display:grid;place-items:center;font-weight:700;font-size:20px;cursor:pointer}
+.slots input{position:absolute;opacity:0;pointer-events:none}
+.slots label:has(input:checked){border-color:currentColor;background:#1f1f1f}
+.slots label:nth-child(1){color:var(--c0)}.slots label:nth-child(2){color:var(--c1)}.slots label:nth-child(3){color:var(--c2)}
+button{width:100%;height:54px;border:0;border-radius:14px;background:#f2f2f2;color:#111;font:inherit;font-weight:600;font-size:18px;cursor:pointer}
+.msg{padding:12px;border-radius:12px;margin:14px 0 0;background:#4a1d1a}
+small{color:#999;display:block;margin-top:14px}
+ol{padding-left:20px;color:#bbb;margin:18px 0 0}ol li{margin:4px 0}
+#flash{position:fixed;inset:0;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+#flash p{position:absolute;left:0;right:0;text-align:center;margin:0;color:#808080;font-size:15px;padding:0 20px}
+#flash .t{top:calc(env(safe-area-inset-top) + 18px)}#flash .b{bottom:calc(env(safe-area-inset-bottom) + 18px)}
+#count{font-size:96px;font-weight:700;color:#eee}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main id="form">
+  <h1>Send a place to your compass</h1>
+  <textarea id="loc" placeholder="Paste a Google Maps link, or coordinates like 21.4225, 39.8262"></textarea>
+  <div class="slots" role="radiogroup" aria-label="Save to place">
+    <label><input type="radio" name="slot" value="0" checked>1</label>
+    <label><input type="radio" name="slot" value="1">2</label>
+    <label><input type="radio" name="slot" value="2">3</label>
+  </div>
+  <button id="send">Send</button>
+  <div class="msg" id="err" hidden></div>
+  <ol>
+    <li>Turn screen brightness all the way up.</li>
+    <li>Tap Send, then lay the compass face-down on the screen.</li>
+    <li>Wait for the green tick on the compass (about 10 s).</li>
+  </ol>
+  <small>The screen flashes black and white while sending. Don't look at it if flashing lights affect you.</small>
+</main>
+<div id="flash" hidden>
+  <p class="t" id="ftop">Lay the compass face-down now</p>
+  <div id="count">3</div>
+  <p class="b">Tap anywhere to stop</p>
+</div>
+<script type="module">
+import { frameBits, parseLocation, LIGHT_BIT_MS } from './lightlink.js';
+const $ = (s) => document.querySelector(s);
+const MAX_MS = 60000;  // stop by itself after a minute
+let raf = 0, lock = null, stopAt = 0;
+// The simulator embeds this page and reads its brightness from here (1 = white, 0 = black).
+window.flashLevel = 0;
+window.sending = () => raf !== 0;
+window.stopFlash = () => stop();
+
+function stop() {
+  cancelAnimationFrame(raf); raf = 0; window.flashLevel = 0;
+  $('#flash').hidden = true; $('#form').hidden = false;
+  lock?.release?.(); lock = null;
+}
+$('#flash').addEventListener('pointerdown', stop);
+
+$('#send').addEventListener('click', async () => {
+  const r = parseLocation($('#loc').value);
+  const err = $('#err');
+  if (r === 'short') { err.textContent = 'Short links (maps.app.goo.gl) can\'t be read. Open the link, then copy the coordinates shown, like 21.4225, 39.8262.'; err.hidden = false; return; }
+  if (typeof r === 'string') { err.textContent = 'Could not read a location. Paste a Google Maps link or two numbers like 21.4225, 39.8262.'; err.hidden = false; return; }
+  err.hidden = true;
+  const slot = +document.querySelector('input[name=slot]:checked').value;
+  const bits = frameBits(slot, r[0], r[1]);
+  try { lock = await navigator.wakeLock?.request('screen'); } catch {}
+  $('#form').hidden = true; $('#flash').hidden = false;
+  $('#ftop').textContent = 'Lay the compass face-down now';
+  const t0 = performance.now() + 3000;  // 3-2-1 to place the compass
+  stopAt = t0 + MAX_MS;
+  const fl = $('#flash'), count = $('#count');
+  const frame = (now) => {
+    if (now < t0) { count.hidden = false; count.textContent = Math.ceil((t0 - now) / 1000); fl.style.background = '#000'; }
+    else if (now > stopAt) return stop();
+    else {
+      count.hidden = true;
+      $('#ftop').textContent = 'Sending to place ' + (slot + 1) + '… wait for the green tick';
+      const b = bits[Math.floor((now - t0) / LIGHT_BIT_MS) % bits.length];
+      fl.style.background = b ? '#fff' : '#000';
+      window.flashLevel = b;
+    }
+    raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+});
+</script>
+</body>
+</html>

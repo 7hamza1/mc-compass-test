@@ -131,7 +131,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
 <div id="top">
   <button class="chip glass" id="gps-chip" aria-label="Location source"><i class="dot" id="gps-dot"></i><span id="gps-txt">GPS</span></button>
   <button class="chip glass" id="hdg-chip" aria-label="Compass source"><i class="dot" id="hdg-dot"></i><span id="hdg-txt">Compass</span></button>
-  <button class="chip glass" id="wifi-btn" aria-haspopup="dialog" hidden><i class="dot wifi"></i>Wi-Fi</button>
+  <button class="chip glass" id="wifi-btn" aria-haspopup="dialog"><i class="dot wifi"></i>Send</button>
   <button class="chip glass" id="places-btn" aria-haspopup="dialog">Places</button>
 </div>
 <nav id="views" class="glass" aria-label="View">
@@ -178,7 +178,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
     <b>Tap SAVE</b><span>Shows the distance.</span>
     <b>Tap 2×</b><span>Qibla on/off: gold needle points to the Kaaba.</span>
     <b>Tap 3×</b><span>Clear only this place (tap again to cancel).</span>
-    <b>Tap 4×</b><span>Wi-Fi setup: add a place from a phone, no need to be there.</span>
+    <b>Phone</b><span>Add a place from anywhere: open the Send page, tap Send, lay the compass face-down on the screen.</span>
     <b>Tap 5×</b><span>Calibrate: turn around slowly for 15 s.</span>
     <b>Tap 8×</b><span>Erase all 3 places (tap again to cancel).</span>
   </div>
@@ -186,14 +186,13 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid #7aa7ff;outline-
   <div class="row"><span>Wipe compass memory</span><button class="btn danger" id="wipe">Wipe</button></div>
 </section>
 
-<section class="sheet glass" id="wifisheet" role="dialog" aria-label="Phone joined to the compass Wi-Fi">
+<section class="sheet glass" id="wifisheet" role="dialog" aria-label="Send a place from a phone">
   <button class="x" aria-label="Close">✕</button>
-  <h2>Your phone, on the compass Wi-Fi</h2>
+  <h2>Send a place by screen flash</h2>
   <div id="phone">
-    <div class="ph"><div class="bar"><span id="ph-net">Wi-Fi off</span><span>12:00</span></div><div class="off" id="ph-off">Compass Wi-Fi is off.<br><br>Tap SAVE 4 times on the compass.</div><iframe id="ph-frame" title="Compass setup page" hidden></iframe></div>
-    <div class="ex"><button class="btn" data-ex="https://www.google.com/maps/place/Kaaba/@21.4224779,39.8251832,17z/data=!3m1!4b1!4m6!3m5!1s0x0:0x0!8m2!3d21.4224779!4d39.8262118">Paste: Maps link</button><button class="btn" data-ex="48.8584, 2.2945">Paste: numbers</button><button class="btn" data-ex="https://maps.app.goo.gl/Xy12Ab">Paste: short link</button></div>
+    <div class="ph"><div class="bar"><span>send.html</span><span>12:00</span></div><iframe id="ph-frame" title="Send page" src="send.html"></iframe></div>
   </div>
-  <p class="note">This is the real page the compass serves. On the real device it opens by itself when you join its Wi-Fi.</p>
+  <p class="note">The real page. Here the compass "sees" this phone screen. On a real phone, lay the compass face-down on it.</p>
 </section>
 
 <section class="sheet glass" id="sensors" role="dialog" aria-label="Sensors">

@@ -23,6 +23,7 @@ EM_JS(void, js_pin_write, (int p, int v), { Module.hal.pinWrite(p, v); });
 EM_JS(int, js_uart_avail, (), { return Module.hal.uartAvail(); });
 EM_JS(int, js_uart_read, (), { return Module.hal.uartRead(); });
 EM_JS(double, js_heading, (), { return Module.hal.heading(); });
+EM_JS(int, js_light, (), { return Module.hal.light(); });
 EM_JS(void, js_leds, (const uint8_t *p, int n, int br), { Module.hal.leds(HEAPU8.subarray(p, p + n * 3), br); });
 EM_JS(double, js_nvs_get, (const char *ns, const char *k, double d), { return Module.hal.nvsGet(UTF8ToString(ns), UTF8ToString(k), d); });
 EM_JS(void, js_nvs_put, (const char *ns, const char *k, double v), { Module.hal.nvsPut(UTF8ToString(ns), UTF8ToString(k), v); });
@@ -66,8 +67,13 @@ size_t TwoWire::write(uint8_t b) {
   else if (i2cAddr == 0x30 && regPtr == 0x1B && (b & 0x01)) mmcDone = true;  // Take_meas_M
   return 1;
 }
-uint8_t TwoWire::endTransmission(bool) { return (i2cAddr == 0x2C || i2cAddr == 0x30) ? 0 : 2; }
+uint8_t TwoWire::endTransmission(bool) { return (i2cAddr == 0x2C || i2cAddr == 0x30 || i2cAddr == 0x23) ? 0 : 2; }
 uint8_t TwoWire::requestFrom(uint8_t a, uint8_t n) {
+  if (a == 0x23 && n == 2) {  // BH1750 light sensor: what the phone screen under the compass shows
+    int v = js_light(); if (v < 0) v = 0; if (v > 65535) v = 65535;
+    rx[0] = v >> 8; rx[1] = v & 0xFF; rxLen = 2; rxPos = 0;
+    return 2;
+  }
   if ((a != 0x2C && a != 0x30) || n > 16) return 0;
   double h = js_heading() * DEG_TO_RAD;  // heading = direction the device's top edge points
   uint8_t regs[64] = {0};
