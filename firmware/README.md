@@ -89,7 +89,7 @@ Arduino IDE: install "esp32 by Espressif" 2.0.x and FastLED, open `src/` as a sk
 
 Original mcompass PCB build (`compass3_original_pcb`): QMC5883P, no slot switch, no battery sense.
 
-Prebuilt files: see `prebuilt/` (built from this branch if present).
+Prebuilt: `prebuilt/compass3-nowifi-v2-board.bin` (flash at 0x0). Built 21 Dec 2026 with Arduino core 2.0.17: 339 KB app (the Wi-Fi build was 833 KB), compiles with no errors. Not run on hardware yet.
 
 ## Licences
 
