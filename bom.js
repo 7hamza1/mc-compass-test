@@ -94,7 +94,7 @@ export const BOM = [
  {
   "id": "bat",
   "ref": "BAT",
-  "name": "LiPo 213455, 500 mAh",
+  "name": "LiPo 303450, about 500 mAh (50×34×3.0 mm)",
   "lcsc": "-",
   "qty": 1
  },

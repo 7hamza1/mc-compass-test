@@ -79,7 +79,8 @@ uint8_t TwoWire::requestFrom(uint8_t a, uint8_t n) {
     regs[0x05] = z & 0xFF; regs[0x06] = (z >> 8) & 0xFF;
     regs[0x09] = 1;
   } else {  // MMC5603NJ: 20-bit unsigned, 524288 = 0 G, 16384 counts/G
-    uint32_t x = (uint32_t)lround(524288 + 6554 * cos(h)), y = (uint32_t)lround(524288 + 6554 * sin(h)), z = 524288 + 1600;
+    // axes as mounted on the v2 board: X = case left, Y = case down (firmware adds 90 deg)
+    uint32_t x = (uint32_t)lround(524288 + 6554 * sin(h)), y = (uint32_t)lround(524288 - 6554 * cos(h)), z = 524288 + 1600;
     regs[0x00] = x >> 12; regs[0x01] = (x >> 4) & 0xFF; regs[0x06] = (x & 0xF) << 4;
     regs[0x02] = y >> 12; regs[0x03] = (y >> 4) & 0xFF; regs[0x07] = (y & 0xF) << 4;
     regs[0x04] = z >> 12; regs[0x05] = (z >> 4) & 0xFF; regs[0x08] = (z & 0xF) << 4;

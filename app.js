@@ -2,12 +2,12 @@
 // The compass logic is NOT re-written here: firmware.mjs is Firmware/src (main.cpp, slots.cpp, display.cpp,
 // gnss.cpp, magnetometer.cpp) compiled unchanged to WebAssembly. This file only wires the phone's sensors
 // and touch controls to its pins, and draws its 42 LEDs on the 3D model.
-import Firmware from './firmware.mjs?v=2612201325';
-import { createDevice, memStore } from './device.js?v=2612201325';
+import Firmware from './firmware.mjs?v=2612221226';
+import { createDevice, memStore } from './device.js?v=2612221226';
 import {
   THREE, scene, camera, controls, renderer, composer, bloom, parts, pickables, ledEmit, glow, frontMesh,
   pwrCap, calCap, slotCap, slotLever, SLOT_Y, SLOT_STEP, BOM, reduced,
-} from './scene.js?v=2612201325';
+} from './scene.js?v=2612221226';
 
 const $ = (s) => document.querySelector(s);
 const COLORS = ['#ff3b2b', '#3a78ff', '#2fe066'];

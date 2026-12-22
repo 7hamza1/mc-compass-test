@@ -8,8 +8,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { GEO } from './geo.js?v=2612201325';
-import { BOM, lineTotal } from './bom.js?v=2612201325';
+import { GEO } from './geo.js?v=2612221226';
+import { BOM, lineTotal } from './bom.js?v=2612221226';
 
 const $ = (s) => document.querySelector(s);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -134,7 +134,7 @@ const M = {
 part('front', 26);
 const frontMesh = add('front', new THREE.Mesh(loadMesh(GEO.front), M.case.clone()));
 part('back', -38);
-add('back', at(new THREE.Mesh(loadMesh(GEO.back), M.case.clone()), 0, 0, -2.5));
+add('back', new THREE.Mesh(loadMesh(GEO.back), M.case.clone())); // Case-v2 back: 0.6 mm thicker, outer face at z -4.85
 
 // ---------------------------------------------------------------- panel (Panel_2 pdf)
 part('panel', 46);
@@ -297,10 +297,10 @@ part('gps', -14);
   add('gps', at(box(10.1, 9.7, 1.6, M.shield), x0 + 7.2, y0 + 2.2, -1.15));
 }
 
-// battery 213455 in the back pocket
+// battery 303450 (50 x 34 x 3.0) on the lowered pocket floor
 part('bat', -22);
-add('bat', at(box(55, 34, 2.1, M.pouch), 0, 4, -2.6));
-add('bat', at(box(6, 4, 1.2, std(0x1a1a1a)), 24, -12.5, -2.0));
+add('bat', at(box(50, 34, 3.0, M.pouch), 0, 4, -2.75));
+add('bat', at(box(6, 4, 1.2, std(0x1a1a1a)), 22, -12.5, -2.0));
 
 // screws at the 4 bosses (front + back share the same xy)
 part('screws', -52);
@@ -315,9 +315,8 @@ part('screws', -52);
 part('caps', 26);
 const pwrCap = add('caps', at(new THREE.Mesh(loadMesh(GEO.pwr), M.case), -45.9, 7, 1.0));
 const calCap = add('caps', at(new THREE.Mesh(loadMesh(GEO.cal), M.case), -46, 0, 0.45));
-const slotCap = add('caps', at(box(6.9, 3.6, 2.0, M.case), 46.5, SLOT_Y, 2.2));
-const ridge = std(0x2a2a2c);
-for (let i = -1; i <= 1; i++) slotCap.add(at(box(0.5, 3.6, 0.3, ridge), 2.0 + i * 0.9, 0, 1.0));
+// Case-v2 slider (3-slot-slider.stl): knob pokes out of the right wall, its notch holds the switch lever
+const slotCap = add('caps', at(new THREE.Mesh(loadMesh(GEO.slider), M.case), 46.15, SLOT_Y, 3.25));
 pwrCap.userData.ctl = 'power';
 calCap.userData.ctl = 'save';
 slotCap.userData.ctl = 'slot';
